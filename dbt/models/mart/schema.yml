@@ -1,0 +1,22 @@
+version: 2
+
+models:
+  - name: mart_daily_trips
+    description: "Daily trip counts and averages — used for temporal dashboard tile"
+    columns:
+      - name: start_day
+        tests:
+          - not_null
+      - name: total_trips
+        tests:
+          - not_null
+
+  - name: mart_station_trips
+    description: "Per-station departure counts — used for categorical dashboard tile"
+    columns:
+      - name: start_station_name
+        tests:
+          - not_null
+      - name: total_departures
+        tests:
+          - not_null

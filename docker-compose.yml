@@ -1,0 +1,104 @@
+version: "3.8"
+
+services:
+
+  # ── Kestra orchestrator ───────────────────────────────────────────
+  kestra:
+    build:
+      context: ./kestra
+      dockerfile: Dockerfile
+    pull_policy: never
+    entrypoint: /bin/bash
+    command: >
+      -c "exec /app/kestra server standalone --worker-thread=8"
+    ports:
+      - "8080:8080"
+    volumes:
+      - kestra-data:/app/storage
+      - ./kestra/flows:/app/flows
+      - ./pipeline:/pipeline
+      - ./dbt:/dbt
+      - ./secrets/gcp-key.json:/run/secrets/gcp-key.json:ro
+    environment:
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/gcp-key.json
+      GCP_PROJECT_ID: ${GCP_PROJECT_ID}
+      GCS_BUCKET_NAME: ${GCS_BUCKET_NAME}
+      BQ_DATASET_RAW: ${BQ_DATASET_RAW}
+      BQ_DATASET_MART: ${BQ_DATASET_MART}
+      GCP_REGION: ${GCP_REGION}
+      KESTRA_CONFIGURATION: |
+        datasources:
+          postgres:
+            url: jdbc:postgresql://postgres:5432/kestra
+            driverClassName: org.postgresql.Driver
+            username: kestra
+            password: kestra
+        kestra:
+          server:
+            basic-auth:
+              enabled: false
+          repository:
+            type: postgres
+          storage:
+            type: local
+            local:
+              base-path: /app/storage
+          queue:
+            type: postgres
+          tasks:
+            tmp-dir:
+              path: /tmp/kestra-wd/tmp
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # ── Postgres (Kestra internal database) ──────────────────────────
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: kestra
+      POSTGRES_USER: kestra
+      POSTGRES_PASSWORD: kestra
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kestra"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Python pipeline image ─────────────────────────────────────────
+  pipeline:
+    build:
+      context: ./pipeline
+      dockerfile: Dockerfile
+    volumes:
+      - ./pipeline:/app
+      - ./secrets/gcp-key.json:/run/secrets/gcp-key.json:ro
+    environment:
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/gcp-key.json
+    env_file:
+      - .env
+    profiles:
+      - tools          # only starts when explicitly called
+
+  # ── dbt transformer ───────────────────────────────────────────────
+  dbt:
+    build:
+      context: ./dbt
+      dockerfile: Dockerfile
+    volumes:
+      - ./dbt:/app
+      - ./secrets/gcp-key.json:/run/secrets/gcp-key.json:ro
+    environment:
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/gcp-key.json
+    env_file:
+      - .env
+    profiles:
+      - tools          # only starts when explicitly called
+
+volumes:
+  kestra-data:
+  postgres-data:

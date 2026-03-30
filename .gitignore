@@ -1,0 +1,39 @@
+# GCP credentials — never commit these
+secrets/
+*.json
+
+# Environment variables
+.env
+
+# Terraform state and cache
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.backup
+*.tfvars
+
+# dbt compiled files and logs
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+dbt/.user.yml
+dbt/package-lock.yml
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Temporary pipeline data
+/tmp/
+
+# Docker
+*.dockerignore
+
+# VS Code
+.vscode/
+
+# Windows
+Thumbs.db
+desktop.ini

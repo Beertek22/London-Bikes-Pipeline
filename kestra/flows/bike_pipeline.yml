@@ -1,0 +1,68 @@
+id: bike_pipeline
+namespace: london_bikes
+
+labels:
+  project: london-bikes-pipeline
+  env: prod
+
+triggers:
+  - id: daily_schedule
+    type: io.kestra.plugin.core.trigger.Schedule
+    cron: "0 6 * * *"
+
+tasks:
+  - id: ingest
+    type: io.kestra.plugin.scripts.shell.Commands
+    taskRunner:
+      type: io.kestra.plugin.core.runner.Process
+    commands:
+      - export GCP_PROJECT_ID="$GCP_PROJECT_ID"
+      - export GCS_BUCKET_NAME="$GCS_BUCKET_NAME"
+      - export BQ_DATASET_RAW="$BQ_DATASET_RAW"
+      - export BQ_DATASET_MART="$BQ_DATASET_MART"
+      - export GOOGLE_APPLICATION_CREDENTIALS=/run/secrets/gcp-key.json
+      - /opt/venv/bin/python3 /pipeline/ingest.py
+
+  - id: upload
+    type: io.kestra.plugin.scripts.shell.Commands
+    taskRunner:
+      type: io.kestra.plugin.core.runner.Process
+    commands:
+      - export GCS_BUCKET_NAME="$GCS_BUCKET_NAME"
+      - export GOOGLE_APPLICATION_CREDENTIALS=/run/secrets/gcp-key.json
+      - /opt/venv/bin/python3 /pipeline/upload.py
+
+  - id: load_to_bq
+    type: io.kestra.plugin.scripts.shell.Commands
+    taskRunner:
+      type: io.kestra.plugin.core.runner.Process
+    commands:
+      - export GCP_PROJECT_ID="$GCP_PROJECT_ID"
+      - export GCS_BUCKET_NAME="$GCS_BUCKET_NAME"
+      - export BQ_DATASET_RAW="$BQ_DATASET_RAW"
+      - export GOOGLE_APPLICATION_CREDENTIALS=/run/secrets/gcp-key.json
+      - /opt/venv/bin/python3 /pipeline/load_to_bq.py
+
+  - id: dbt_run
+    type: io.kestra.plugin.scripts.shell.Commands
+    taskRunner:
+      type: io.kestra.plugin.core.runner.Process
+    commands:
+      - export GCP_PROJECT_ID="$GCP_PROJECT_ID"
+      - export BQ_DATASET_MART="$BQ_DATASET_MART"
+      - export GCP_REGION="$GCP_REGION"
+      - export GOOGLE_APPLICATION_CREDENTIALS=/run/secrets/gcp-key.json
+      - cp -r /dbt /tmp/dbt-run
+      - /opt/venv/bin/dbt run --project-dir /tmp/dbt-run --profiles-dir /tmp/dbt-run --log-path /tmp/dbt-logs
+
+  - id: dbt_test
+    type: io.kestra.plugin.scripts.shell.Commands
+    taskRunner:
+      type: io.kestra.plugin.core.runner.Process
+    commands:
+      - export GCP_PROJECT_ID="$GCP_PROJECT_ID"
+      - export BQ_DATASET_MART="$BQ_DATASET_MART"
+      - export GCP_REGION="$GCP_REGION"
+      - export GOOGLE_APPLICATION_CREDENTIALS=/run/secrets/gcp-key.json
+      - cp -r /dbt /tmp/dbt-test
+      - /opt/venv/bin/dbt test --project-dir /tmp/dbt-test --profiles-dir /tmp/dbt-test --log-path /tmp/dbt-logs

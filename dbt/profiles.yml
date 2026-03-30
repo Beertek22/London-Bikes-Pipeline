@@ -1,0 +1,12 @@
+london_bikes:
+  target: prod
+  outputs:
+    prod:
+      type: bigquery
+      method: service-account
+      project: "{{ env_var('GCP_PROJECT_ID') }}"
+      dataset: "{{ env_var('BQ_DATASET_MART') }}"
+      location: "{{ env_var('GCP_REGION') }}"
+      keyfile: /run/secrets/gcp-key.json
+      threads: 4
+      timeout_seconds: 300

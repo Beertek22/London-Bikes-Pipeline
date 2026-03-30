@@ -1,0 +1,6 @@
+project_id       = "your-project-id-here"
+region           = "project-region-here"
+credentials_file = "../secrets/gcp-key.json"
+gcs_bucket_name  = "london-bikes-raw-your-project-id-here"
+bq_dataset_raw   = "bikes_raw"
+bq_dataset_mart  = "bikes_mart"

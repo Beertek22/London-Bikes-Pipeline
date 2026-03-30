@@ -1,0 +1,14 @@
+name: london_bikes
+version: 1.0.0
+profile: london_bikes
+
+model-paths: ["models"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  london_bikes:
+    staging:
+      +materialized: view
+    mart:
+      +materialized: table
